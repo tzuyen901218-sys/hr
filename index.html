@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>創科中心 | 人資網站</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  body { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .nav-btn.active { background: #4f46e5; color: #fff; }
+  .nav-btn.active .dot { box-shadow: 0 0 0 2px #fff; }
+  .rich a { color: #4f46e5; text-decoration: underline; word-break: break-all; }
+  .rich p { margin: .35rem 0; }
+  .rich ul { list-style: disc; padding-left: 1.25rem; margin: .35rem 0; }
+  .rich li { margin: .25rem 0; }
+  details > summary { list-style: none; cursor: pointer; }
+  details > summary::-webkit-details-marker { display: none; }
+  details[open] .chev { transform: rotate(90deg); }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+<!-- 登入 -->
+<div id="login-overlay" class="fixed inset-0 bg-slate-50 flex items-center justify-center z-[100] p-4">
+  <form onsubmit="doLogin(event)" class="w-full max-w-sm bg-white rounded-2xl shadow-lg border border-slate-200 p-8 space-y-4">
+    <div class="flex items-center gap-2 text-indigo-600"><i data-lucide="id-card" class="w-7 h-7"></i><h1 class="text-xl font-bold text-slate-800">創科中心 | 人資網站</h1></div>
+    <p class="text-sm text-slate-500">請輸入帳號與密碼。第一次登入的密碼是「帳號＋承辦人給你的 2 碼數字」。</p>
+    <input id="login-user" required placeholder="帳號（學號／職員編號）" autocomplete="username" class="w-full p-3 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <input id="login-password" type="password" required placeholder="密碼" autocomplete="current-password" class="w-full p-3 border border-slate-300 rounded-lg text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <p id="login-error" class="text-sm text-rose-600 hidden"></p>
+    <button id="login-btn" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg font-semibold">登入</button>
+  </form>
+</div>
+
+<!-- 通用小視窗 -->
+<div id="modal" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center z-[95] p-4">
+  <div class="w-full max-w-lg bg-white rounded-2xl shadow-xl max-h-[90vh] flex flex-col">
+    <div class="flex items-center justify-between px-6 pt-5 pb-3"><h3 id="modal-title" class="text-lg font-bold"></h3><button onclick="closeModal()" class="text-slate-400 hover:text-slate-600" id="modal-x"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div id="modal-body" class="px-6 pb-2 overflow-y-auto text-sm"></div>
+    <p id="modal-error" class="px-6 text-sm text-rose-600 hidden"></p>
+    <div id="modal-actions" class="flex justify-end gap-2 px-6 py-4"></div>
+  </div>
+</div>
+
+<!-- 處理中 -->
+<div id="busy" class="fixed inset-0 bg-slate-900/30 hidden items-center justify-center z-[99]">
+  <div class="bg-white rounded-xl shadow-lg px-6 py-4 flex items-center gap-3 text-sm"><svg class="animate-spin w-5 h-5 text-indigo-600" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" stroke-width="3"/></svg><span id="busy-text">處理中…</span></div>
+</div>
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[98] hidden px-4 py-2.5 rounded-lg shadow-lg text-sm text-white"></div>
+
+<div class="flex min-h-screen">
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="hidden fixed inset-0 bg-slate-900/40 z-40 lg:hidden"></div>
+  <aside id="sidebar" class="hidden lg:flex fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 flex-col bg-white border-r border-slate-200">
+    <div class="px-5 pt-6 pb-4 border-b border-slate-100">
+      <div class="flex items-center gap-2 text-indigo-600"><i data-lucide="id-card" class="w-6 h-6"></i><span class="font-bold text-lg text-slate-800">創科中心 | 人資網站</span></div>
+      <p class="text-xs text-slate-400 mt-1">人資注意事項、基本資料、檔案繳交</p>
+    </div>
+    <nav id="nav" class="flex-1 overflow-y-auto p-3 space-y-1"></nav>
+    <div class="border-t border-slate-100 p-3 space-y-2">
+      <p class="text-xs text-slate-500 px-1">登入身分：<b id="who" class="text-slate-700"></b></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="openPasswordModal(false)" class="py-2 rounded-lg text-sm bg-slate-100 hover:bg-slate-200">變更密碼</button>
+        <button onclick="logout()" class="py-2 rounded-lg text-sm bg-slate-100 hover:bg-slate-200">登出</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="flex-1 min-w-0">
+    <header class="lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200 flex items-center gap-3 px-4 py-3">
+      <button onclick="toggleSidebar(true)" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="menu" class="w-5 h-5"></i></button>
+      <span class="font-bold">創科中心 | 人資網站</span>
+    </header>
+    <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8">
+      <h2 id="page-title" class="text-2xl sm:text-3xl font-bold mb-6"></h2>
+      <div id="page"></div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ======= 設定：Apps Script 部署後的網址貼在這裡 =======
+const API_URL = 'https://script.google.com/macros/s/AKfycbxPoqu3lTvEMaE5BGf7SmxbUxlUcLRGdWfpzTGDZlVSdwfFyFkm8fFl0H_FMAnZtKBUwQ/exec';
+
+let loginUser = sessionStorage.getItem('hr_user') || '';
+let password = sessionStorage.getItem('hr_pw') || '';
+let D = null;            // 後端回傳的全部資料
+let tab = 'home';
+let personTab = '';      // 管理者正在看的人（帳號）
+let personFilter = '';
+const isAdmin = () => D && D.me.role === 'admin';
+// 催繳的月份：這個月催上個月（12 月催 11 月）
+const DUE = () => D.duePeriod || shiftPeriod(D.currentPeriod, -1);
+
+/* ---------- 共用小工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icons = () => window.lucide && lucide.createIcons();
+const roc = p => { const m = /^(\d{4})-(\d{2})$/.exec(String(p || '')); return m ? `${+m[1] - 1911} 年 ${+m[2]} 月` : (p === '一次' ? '' : String(p || '')); };
+const rocShort = p => { const m = /^(\d{4})-(\d{2})$/.exec(String(p || '')); return m ? `${+m[1] - 1911}/${+m[2]}` : ''; };
+const rocDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? `${+m[1] - 1911}/${m[2]}/${m[3]}` : ''; };
+const maskId = v => { v = String(v || ''); return v.length >= 8 ? v.slice(0, 3) + '****' + v.slice(-3) : (v ? '****' : ''); };
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+const shiftPeriod = (p, k) => { const [y, m] = p.split('-').map(Number); const d = new Date(y, m - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const card = (inner, extra = '') => `<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 ${extra}">${inner}</section>`;
+const h3 = (icon, text, right = '') => `<div class="flex items-center justify-between gap-3 mb-4"><h3 class="flex items-center gap-2 font-bold text-slate-800"><i data-lucide="${icon}" class="w-5 h-5 text-indigo-500"></i>${text}</h3>${right}</div>`;
+const inputCls = 'w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500';
+const btn = (cls = 'primary') => ({ primary: 'px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white', ghost: 'px-3 py-1.5 rounded-lg text-sm bg-slate-100 hover:bg-slate-200 text-slate-700', danger: 'px-3 py-1.5 rounded-lg text-sm bg-rose-50 hover:bg-rose-100 text-rose-700', ok: 'px-3 py-1.5 rounded-lg text-sm bg-emerald-50 hover:bg-emerald-100 text-emerald-700' }[cls]);
+const badge = s => {
+  const c = { '已確認': 'bg-emerald-50 text-emerald-700 border-emerald-200', '已繳交': 'bg-sky-50 text-sky-700 border-sky-200', '退回': 'bg-rose-50 text-rose-700 border-rose-200', '未繳交': 'bg-amber-50 text-amber-700 border-amber-200', '停用': 'bg-slate-100 text-slate-500 border-slate-200' }[s] || 'bg-slate-50 text-slate-600 border-slate-200';
+  return `<span class="inline-block px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap ${c}">${esc(s)}</span>`;
+};
+function avatar(p, size = 'w-10 h-10', text = 'text-sm') {
+  if (p && p.photo) return `<img src="${esc(p.photo)}" alt="" class="${size} rounded-full object-cover border border-slate-200 shrink-0">`;
+  const n = String((p && p.name) || '?');
+  return `<div class="${size} ${text} rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center shrink-0">${esc(n.slice(-2))}</div>`;
+}
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-[98] px-4 py-2.5 rounded-lg shadow-lg text-sm text-white ${bad ? 'bg-rose-600' : 'bg-slate-800'}`; clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 3000); }
+function busy(on, text) { $('busy-text').textContent = text || '處理中…'; $('busy').classList.toggle('hidden', !on); $('busy').classList.toggle('flex', !!on); }
+
+// 簡單排版：「- 」條列、「左｜右」兩欄、**粗體**、網址變連結
+function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(https?:\/\/[^\s，。、）)]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+function rich(text) {
+  const lines = String(text || '').split('\n'); let html = '', mode = '';
+  const close = () => { if (mode === 'ul') html += '</ul>'; if (mode === 'dl') html += '</div>'; mode = ''; };
+  lines.forEach(l => {
+    const t = l.trim(); if (!t) { close(); return; }
+    if (/^[-•]\s*/.test(t) && !/^-{2,}/.test(t)) { if (mode !== 'ul') { close(); html += '<ul>'; mode = 'ul'; } html += `<li>${inline(t.replace(/^[-•]\s*/, ''))}</li>`; return; }
+    const i = t.indexOf('｜');
+    if (i > 0 && i < 16) { if (mode !== 'dl') { close(); html += '<div class="my-2 rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">'; mode = 'dl'; } html += `<div class="grid sm:grid-cols-[10rem_1fr] gap-1 sm:gap-4 px-4 py-2.5"><div class="font-semibold text-slate-700">${inline(t.slice(0, i))}</div><div class="text-slate-600">${inline(t.slice(i + 1))}</div></div>`; return; }
+    close(); html += `<p>${inline(t)}</p>`;
+  });
+  close(); return `<div class="rich text-sm leading-relaxed text-slate-700">${html}</div>`;
+}
+
+/* ---------- 和後端溝通 ---------- */
+// 只讀的操作遇到 Google 偶發的連線失敗，自動再試一次
+const RETRY_ACTIONS = ['login', 'getAll', 'getFile'];
+async function api(action, payload) {
+  try { return await apiOnce(action, payload); }
+  catch (e) {
+    if (!e.network || !RETRY_ACTIONS.includes(action)) throw e;
+    await new Promise(r => setTimeout(r, 1500));
+    return apiOnce(action, payload);
+  }
+}
+async function apiOnce(action, payload) {
+  if (!API_URL) throw new Error('尚未設定 API_URL（index.html 最下面的程式裡）');
+  let data;
+  const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 60000);
+  try { const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ user: loginUser, password, action, payload }), signal: ctrl.signal }); data = await res.json(); clearTimeout(timer); }
+  catch (e) { clearTimeout(timer); const err = new Error(e.name === 'AbortError' ? '後端超過 60 秒沒有回應，請稍後再試，並把 Apps Script「執行項目」截圖給 Claude。' : '連不到後端（Google 偶爾會這樣），請等幾秒再按一次登入。'); err.network = true; throw err; }
+  if (!data.ok) {
+    if (data.code === 'AUTH') { sessionStorage.removeItem('hr_pw'); password = ''; showLogin(data.error); }
+    throw new Error(data.error || '未知錯誤');
+  }
+  return data.data;
+}
+async function run(text, fn, okMsg) {
+  busy(true, text);
+  try { const r = await fn(); if (okMsg) toast(okMsg); return r; }
+  catch (e) { toast(e.message, true); throw e; }
+  finally { busy(false); }
+}
+async function reload() { D = await api('getAll'); try { render(); } catch (e) { $('page').innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-sm">畫面顯示時出錯：${esc(e.message)}<br>請把這段文字截圖給 Claude。</div>`; console.error(e); } }
+
+function showLogin(msg) { $('login-overlay').classList.remove('hidden'); $('login-error').textContent = msg || ''; $('login-error').classList.toggle('hidden', !msg); icons(); }
+async function doLogin(e) {
+  e.preventDefault();
+  loginUser = $('login-user').value.trim(); password = $('login-password').value;
+  $('login-btn').disabled = true; $('login-btn').textContent = '登入中，請稍候…'; $('login-error').classList.add('hidden');
+  try {
+    const r = await api('login'); sessionStorage.setItem('hr_user', loginUser); sessionStorage.setItem('hr_pw', password);
+    $('login-overlay').classList.add('hidden');
+    if (r && r.handbook) { D = r; try { render(); } catch (e) { console.error(e); } } else await reload();
+    if (D.me.mustChangePassword) openPasswordModal(true);
+  } catch (err) { showLogin(err.message); }
+  finally { $('login-btn').disabled = false; $('login-btn').textContent = '登入'; }
+}
+// 登出後整頁重新載入，下一次登入跟第一次打開網站一樣乾淨
+function logout() { sessionStorage.removeItem('hr_pw'); password = ''; D = null; location.reload(); }
+
+/* ---------- 小視窗 ---------- */
+function openModal(title, body, actions, opts = {}) {
+  $('modal-title').textContent = title; $('modal-body').innerHTML = body; $('modal-error').classList.add('hidden');
+  $('modal-x').classList.toggle('hidden', !!opts.force);
+  $('modal-actions').innerHTML = '';
+  actions.forEach(a => { const b = document.createElement('button'); b.className = btn(a.cls || 'ghost'); b.textContent = a.label; b.onclick = a.onClick; $('modal-actions').appendChild(b); });
+  $('modal').classList.remove('hidden'); $('modal').classList.add('flex'); icons();
+}
+function closeModal() { $('modal').classList.add('hidden'); $('modal').classList.remove('flex'); }
+function modalError(msg) { $('modal-error').textContent = msg; $('modal-error').classList.remove('hidden'); }
+
+function openPasswordModal(force) {
+  openModal(force ? '第一次登入，請先設定新密碼' : '變更密碼', `
+    ${force ? '<p class="mb-3 p-3 rounded-lg bg-amber-50 text-amber-800">為了保護你的個資，第一次登入要先換成只有你知道的密碼（至少 8 個字）。</p>' : `<label class="block mb-3">目前密碼<input id="pw-cur" type="password" class="${inputCls} mt-1"></label>`}
+    <label class="block mb-3">新密碼（至少 8 個字）<input id="pw-new" type="password" class="${inputCls} mt-1"></label>
+    <label class="block mb-1">再輸入一次新密碼<input id="pw-new2" type="password" class="${inputCls} mt-1"></label>`,
+    [...(force ? [{ label: '登出', onClick: () => { closeModal(); logout(); } }] : [{ label: '取消', onClick: closeModal }]),
+     { label: '確定變更', cls: 'primary', onClick: async () => {
+        const cur = force ? password : $('pw-cur').value, nx = $('pw-new').value;
+        if (nx.length < 8) return modalError('新密碼至少 8 個字');
+        if (nx !== $('pw-new2').value) return modalError('兩次輸入的新密碼不一樣');
+        try { await run('變更中…', () => api('changePassword', { current: cur, next: nx })); password = nx; sessionStorage.setItem('hr_pw', nx); closeModal(); toast('密碼已變更'); D.me.mustChangePassword = false; }
+        catch (e) { modalError(e.message); }
+     } }], { force });
+}
+function confirmBox(title, msg, okLabel, fn, withNote) {
+  openModal(title, `<p class="mb-3 text-slate-600">${msg}</p>${withNote ? `<textarea id="cf-note" rows="3" placeholder="${esc(withNote)}" class="${inputCls}"></textarea>` : ''}`,
+    [{ label: '取消', onClick: closeModal }, { label: okLabel, cls: 'primary', onClick: async () => { try { await fn(withNote ? $('cf-note').value.trim() : undefined); closeModal(); } catch (e) { modalError(e.message); } } }]);
+}
+
+/* ---------- 選單 ---------- */
+const STAFF_NAV = [['home', 'house', '首頁'], ['profile', 'user-round', '基本資料'], ['docs', 'file-lock-2', '我的文件'], ['templates', 'download', '公版檔案下載'], ['submit', 'upload', '繳交檔案']];
+const ADMIN_NAV = [['overview', 'layout-dashboard', '總覽'], ['people', 'user-cog', '人員帳號'], ['announce', 'megaphone', '公告欄'], ['handbook', 'book-open', '人資注意事項'], ['templates', 'folder-down', '公版檔案'], ['items', 'mail-warning', '繳交項目與催繳'], ['log', 'history', '操作紀錄']];
+function navBtn(key, icon, label, extra = '') { return `<button onclick="go('${key}')" class="nav-btn ${tab === key ? 'active' : ''} w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100"><i data-lucide="${icon}" class="w-4 h-4"></i><span class="flex-1 text-left">${label}</span>${extra}</button>`; }
+function renderNav() {
+  let html = '';
+  if (isAdmin()) {
+    html += navBtn('overview', 'layout-dashboard', '總覽');
+    const people = D.people.filter(p => p.active || personTab === p.account);
+    html += `<div class="pt-4 pb-1 px-2 text-xs font-semibold text-slate-400">人員繳交情況（${people.length}）</div>`;
+    if (people.length > 8) html += `<input id="nav-search" oninput="personFilter=this.value;renderNav();$('nav-search').focus();const v=$('nav-search');v.setSelectionRange(v.value.length,v.value.length)" value="${esc(personFilter)}" placeholder="搜尋姓名或帳號" class="w-full mb-1 border border-slate-200 rounded-lg px-3 py-1.5 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">`;
+    people.filter(p => !personFilter || (p.name + p.account).toLowerCase().includes(personFilter.toLowerCase())).forEach(p => {
+      const st = personState(p); const dot = { red: 'bg-rose-500', amber: 'bg-amber-400', green: 'bg-emerald-500' }[st];
+      html += `<button onclick="openPerson('${esc(p.account)}')" class="nav-btn ${tab === 'person' && personTab === p.account ? 'active' : ''} w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm text-slate-700 hover:bg-slate-100">${avatar(p, 'w-7 h-7', 'text-[10px]')}<span class="flex-1 text-left truncate">${esc(p.name)}</span><span class="dot w-2.5 h-2.5 rounded-full ${dot}" title="${{ red: '上個月的日誌還沒交', amber: '有檔案等你確認', green: '本月都交了' }[st]}"></span></button>`;
+    });
+    if (!people.length) html += `<p class="px-3 py-2 text-xs text-slate-400">還沒有人員，先到「人員帳號」新增。</p>`;
+    html += `<div class="pt-4 pb-1 px-2 text-xs font-semibold text-slate-400">管理</div>`;
+    ADMIN_NAV.slice(1).forEach(n => html += navBtn(...n));
+  } else STAFF_NAV.forEach(n => html += navBtn(...n));
+  $('nav').innerHTML = html; icons();
+}
+function go(t) { tab = t; toggleSidebar(false); render(); window.scrollTo(0, 0); }
+function openPerson(acc) { personTab = acc; go('person'); }
+function toggleSidebar(on) { const s = $('sidebar'); if (window.innerWidth >= 1024) return; s.classList.toggle('hidden', !on); s.classList.toggle('flex', on); $('sidebar-backdrop').classList.toggle('hidden', !on); }
+
+/* ---------- 繳交狀態計算 ---------- */
+function activeItems() { return D.items.filter(i => String(i.active) === 'true'); }
+function latestSub(account, itemId, period) {
+  return D.submissions.filter(s => String(s.account) === String(account) && s.itemId === itemId && s.period === period).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)))[0];
+}
+function statusOf(account, item, period) { const s = latestSub(account, item.id, item.frequency === '每月' ? period : '一次'); return s ? s.status : '未繳交'; }
+function personState(p) {
+  const subs = D.submissions.filter(s => String(s.account) === p.account);
+  const missing = activeItems().filter(i => i.frequency === '每月' && String(i.remind) === 'true').some(i => ['未繳交', '退回'].includes(statusOf(p.account, i, DUE())));
+  if (missing) return 'red';
+  return subs.some(s => s.status === '已繳交') ? 'amber' : 'green';
+}
+
+/* ---------- 畫面 ---------- */
+function render() {
+  if (!D) return;
+  if (isAdmin() && STAFF_NAV.some(n => n[0] === tab) && tab !== 'templates') tab = 'overview';
+  if (!isAdmin() && !STAFF_NAV.some(n => n[0] === tab)) tab = 'home';
+  $('who').textContent = isAdmin() ? '管理者' : `${D.me.name}（${D.me.user}）`;
+  renderNav();
+  const pages = isAdmin()
+    ? { overview: ['總覽', pOverview], person: ['', pPerson], people: ['人員帳號', pPeople], announce: ['公告欄', pAnnounce], handbook: ['人資注意事項', pHandbookEdit], templates: ['公版檔案', pTemplatesAdmin], items: ['繳交項目與催繳', pItems], log: ['操作紀錄', pLog] }
+    : { home: ['首頁', pHome], profile: ['基本資料', pProfile], docs: ['我的文件', pDocs], templates: ['公版檔案下載', pTemplates], submit: ['繳交檔案', pSubmit] };
+  const [title, fn] = pages[tab] || pages[isAdmin() ? 'overview' : 'home'];
+  $('page-title').textContent = title; $('page-title').classList.toggle('hidden', !title);
+  try { $('page').innerHTML = fn(); }
+  catch (e) { $('page').innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 text-sm">畫面顯示時出錯：${esc(e.message)}<br>請把這段文字截圖給 Claude。</div>`; console.error(e); }
+  icons();
+}
+
+/* ===== 個人：首頁 ===== */
+function announceList(list) {
+  if (!list.length) return '<p class="text-sm text-slate-400">目前沒有公告。</p>';
+  return `<div class="divide-y divide-slate-100">${list.map(a => `<div class="py-3 first:pt-0 last:pb-0">
+    <div class="flex items-center gap-2 flex-wrap">${String(a.pinned) === 'true' ? '<span class="text-xs px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200">置頂</span>' : ''}<b class="text-slate-800">${esc(a.title)}</b><span class="text-xs text-slate-400">${rocDate(a.date)}</span></div>
+    ${a.content ? `<div class="mt-1">${rich(a.content)}</div>` : ''}</div>`).join('')}</div>`;
+}
+function handbookView(list) {
+  return list.map((s, i) => `<details ${i < 2 ? 'open' : ''} class="border border-slate-200 rounded-xl mb-2 bg-white">
+    <summary class="flex items-center gap-2 px-4 py-3 font-semibold text-slate-800"><i data-lucide="chevron-right" class="chev w-4 h-4 text-slate-400 transition"></i>${esc(s.title)}</summary>
+    <div class="px-4 pb-4">${rich(s.content)}</div></details>`).join('') || '<p class="text-sm text-slate-400">尚未設定。</p>';
+}
+function pHome() {
+  const p = D.profile || {};
+  const monthly = activeItems().filter(i => i.frequency === '每月');
+  const todo = activeItems().filter(i => ['未繳交', '退回'].includes(statusOf(D.me.user, i, DUE())));
+  const missingProfile = ['className', 'studentNo', 'phone', 'birthday', 'idNo', 'address', 'photo', 'email', 'bankName', 'bankAccount', 'accountHolder', 'passbook'].filter(f => !p[f]).length;
+  return `<div class="space-y-6">
+  ${card(`<div class="flex items-center gap-4">${avatar(p, 'w-16 h-16', 'text-lg')}<div class="flex-1"><p class="text-lg font-bold">${esc(p.name)} 你好！</p><p class="text-sm text-slate-500">${esc(p.staffType || '')}・帳號 ${esc(D.me.user)}</p></div></div>
+    <div class="mt-4 grid sm:grid-cols-2 gap-3">
+      ${monthly.map(i => { const s = statusOf(D.me.user, i, DUE()); return `<button onclick="go('submit')" class="text-left p-4 rounded-xl border ${s === '未繳交' || s === '退回' ? 'border-amber-300 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}"><p class="text-xs text-slate-500">${roc(DUE())}・${esc(i.name)}</p><p class="mt-1 font-bold ${s === '未繳交' || s === '退回' ? 'text-amber-700' : 'text-emerald-700'}">${s === '未繳交' ? '還沒交，請盡快上傳 →' : s === '退回' ? '被退回了，請重新上傳 →' : s}</p></button>`; }).join('')}
+      ${missingProfile ? `<button onclick="go('profile')" class="text-left p-4 rounded-xl border border-sky-200 bg-sky-50"><p class="text-xs text-slate-500">基本資料</p><p class="mt-1 font-bold text-sky-700">還有 ${missingProfile} 項沒填 →</p></button>` : ''}
+    </div>
+    ${todo.filter(i => i.frequency === '一次').length ? `<p class="mt-3 text-sm text-slate-500">另外還沒交：${todo.filter(i => i.frequency === '一次').map(i => esc(i.name)).join('、')}</p>` : ''}`)}
+  ${card(h3('megaphone', '近期公告') + announceList(D.announcements))}
+  <section>${h3('book-open', '人資注意事項')}${handbookView(D.handbook)}</section>
+  </div>`;
+}
+
+/* ===== 個人：基本資料 ===== */
+let photoDraft = null, passbookDraft = null;
+function profileForm(p, prefix) {
+  const f = (k, label, type = 'text', ph = '') => `<label class="block"><span class="text-sm text-slate-600">${label}</span><input id="${prefix}-${k}" type="${type}" value="${esc(p[k] || '')}" placeholder="${ph}" class="${inputCls} mt-1"></label>`;
+  return `<div class="flex flex-col sm:flex-row gap-6">
+    <div class="flex flex-col items-center gap-2 sm:w-40">
+      <div id="${prefix}-photo-box">${avatar(p, 'w-28 h-28', 'text-2xl')}</div>
+      <label class="${btn('ghost')} cursor-pointer">更換大頭照<input type="file" accept="image/*" class="hidden" onchange="pickPhoto(event,'${prefix}')"></label>
+      ${p.photo ? `<button type="button" onclick="photoDraft='';$('${prefix}-photo-box').innerHTML=avatar({name:'${esc(p.name)}'},'w-28 h-28','text-2xl')" class="text-xs text-slate-400 hover:text-rose-600">移除照片</button>` : ''}
+    </div>
+    <div class="flex-1 grid sm:grid-cols-2 gap-4">
+      ${f('name', '姓名')}${f('phone', '電話', 'tel', '例如 0912345678')}
+      ${f('className', '班級', 'text', '例如 資管三甲')}${f('studentNo', '學號')}
+      ${f('birthday', '出生年月日', 'date')}${f('idNo', '身分證字號', 'text', '例如 A123456789')}
+      <div class="sm:col-span-2">${f('address', '戶籍地址')}</div>
+      <div class="sm:col-span-2">${f('email', 'Email（月底催繳通知會寄到這裡）', 'email', 'example@gmail.com')}</div>
+    </div></div>
+    <div class="mt-6 pt-5 border-t border-slate-100">
+      <p class="flex items-center gap-2 font-bold text-slate-800 mb-1"><i data-lucide="landmark" class="w-5 h-5 text-indigo-500"></i>匯款帳戶</p>
+      <p class="text-xs text-slate-500 mb-3">建議提供臺灣企銀（台企）帳戶；非台企帳戶跨行轉帳每月會扣 30 元手續費。</p>
+      <div class="grid sm:grid-cols-2 gap-4">
+        ${f('bankName', '銀行', 'text', '例如 臺灣企銀')}${f('bankBranch', '分行', 'text', '例如 新竹分行')}
+        ${f('bankAccount', '帳號', 'text', '只填數字')}${f('accountHolder', '戶名')}
+        <div class="sm:col-span-2"><span class="text-sm text-slate-600">存摺封面（拍照或掃描，10MB 以內）</span>
+          <div class="mt-1 flex flex-wrap items-center gap-3">
+            <span id="${prefix}-pb-current" class="text-sm">${p.passbook ? fileLinks([p.passbook]) : '<span class="text-slate-400">還沒上傳</span>'}</span>
+            <label class="${btn('ghost')} cursor-pointer">${p.passbook ? '換一張' : '上傳'}<input type="file" accept="image/*,.pdf" class="hidden" onchange="pickPassbook(event,'${prefix}')"></label>
+            ${p.passbook ? `<button type="button" onclick="passbookDraft='remove';$('${prefix}-pb-current').innerHTML='<span class=&quot;text-slate-400&quot;>儲存後會移除</span>'" class="text-xs text-slate-400 hover:text-rose-600">移除</button>` : ''}
+          </div></div>
+      </div></div>`;
+}
+function readProfileForm(prefix) {
+  const r = {}; ['name', 'className', 'studentNo', 'phone', 'birthday', 'idNo', 'address', 'email', 'bankName', 'bankBranch', 'bankAccount', 'accountHolder'].forEach(k => r[k] = $(`${prefix}-${k}`).value.trim());
+  if (photoDraft !== null) r.photo = photoDraft;
+  if (passbookDraft === 'remove') r.removePassbook = true; else if (passbookDraft) r.passbookFile = passbookDraft;
+  return r;
+}
+async function pickPassbook(e, prefix) {
+  const f = e.target.files[0]; if (!f) return;
+  try { passbookDraft = await readFile(f); $(`${prefix}-pb-current`).innerHTML = `<span class="text-emerald-700">已選：${esc(f.name)}（按儲存才會上傳）</span>`; } catch (err) { toast(err.message, true); }
+}
+function pProfile() {
+  photoDraft = null; passbookDraft = null;
+  const p = D.profile || {};
+  return card(`${profileForm(p, 'pf')}
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <p class="text-xs text-slate-500 flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i>這些資料只有你自己和人資承辦人看得到。${p.updatedAt ? '最後更新 ' + esc(p.updatedAt) : ''}</p>
+      <button onclick="saveMyProfile()" class="${btn()}">儲存</button></div>`);
+}
+async function saveMyProfile() { const r = readProfileForm('pf'); await run('儲存中…', async () => { D.profile = await api('updateMyProfile', { record: r }); passbookDraft = null; render(); }, '已儲存'); }
+// 大頭照：在瀏覽器先裁成正方形、縮成 240×240 的小圖再送出
+function pickPhoto(e, prefix) {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image(); const url = URL.createObjectURL(file);
+  img.onload = () => {
+    const S = 240, c = document.createElement('canvas'); c.width = c.height = S;
+    const s = Math.min(img.width, img.height); c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, S, S);
+    let q = 0.85, data = c.toDataURL('image/jpeg', q); while (data.length > 45000 && q > 0.3) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+    photoDraft = data; $(`${prefix}-photo-box`).innerHTML = `<img src="${data}" class="w-28 h-28 rounded-full object-cover border border-slate-200">`; URL.revokeObjectURL(url);
+    toast('照片已選好，記得按「儲存」');
+  };
+  img.onerror = () => toast('這個檔案不是圖片', true); img.src = url;
+}
+
+/* ===== 公版檔案（個人下載／管理者上傳） ===== */
+function templateGroups(admin) {
+  if (!D.templates.length) return `<p class="text-sm text-slate-400">${admin ? '還沒有上傳任何公版檔案。' : '承辦人還沒有放檔案。'}</p>`;
+  const groups = {}; D.templates.forEach(t => (groups[t.category || '其他'] ||= []).push(t));
+  return Object.keys(groups).map(g => `<div class="mb-5 last:mb-0"><p class="text-xs font-semibold text-slate-400 mb-2">${esc(g)}</p><div class="grid sm:grid-cols-2 gap-3">${groups[g].map(t => `
+    <div class="flex items-start gap-3 p-4 rounded-xl border border-slate-200 bg-white">
+      <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="file-text" class="w-5 h-5"></i></div>
+      <div class="flex-1 min-w-0"><p class="font-semibold text-slate-800">${esc(t.name)}</p>${t.description ? `<p class="text-xs text-slate-500 mt-0.5">${esc(t.description)}</p>` : ''}<p class="text-xs text-slate-400 mt-1 truncate">${esc(t.fileName)}・${fmtSize(t.size)}</p></div>
+      <div class="flex flex-col gap-1.5"><button onclick="downloadFile('${esc(t.fileId)}')" class="${btn('ghost')} flex items-center gap-1"><i data-lucide="download" class="w-4 h-4"></i>下載</button>
+      ${admin ? `<button onclick="delTemplate('${t.id}','${esc(t.name)}')" class="${btn('danger')}">刪除</button>` : ''}</div>
+    </div>`).join('')}</div></div>`).join('');
+}
+function pTemplates() { return card(h3('folder-down', '制式公版空白檔案') + '<p class="text-sm text-slate-500 -mt-2 mb-4">下載後填好，再到「繳交檔案」上傳。</p>' + templateGroups(false)); }
+function pTemplatesAdmin() {
+  return `<div class="space-y-6">${card(h3('upload', '上傳公版檔案') + `<div class="grid sm:grid-cols-2 gap-4">
+      <label class="block"><span class="text-sm text-slate-600">檔案名稱</span><input id="tp-name" placeholder="例如：出勤暨工作日誌表（空白）" class="${inputCls} mt-1"></label>
+      <label class="block"><span class="text-sm text-slate-600">分類（選填）</span><input id="tp-cat" list="tp-cats" placeholder="例如：每月繳交、到職文件" class="${inputCls} mt-1"><datalist id="tp-cats">${[...new Set(D.templates.map(t => t.category).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+      <label class="block sm:col-span-2"><span class="text-sm text-slate-600">說明（選填）</span><input id="tp-desc" class="${inputCls} mt-1"></label>
+      <label class="block sm:col-span-2"><span class="text-sm text-slate-600">檔案（10MB 以內）</span><input id="tp-file" type="file" class="${inputCls} mt-1"></label></div>
+    <div class="mt-4 text-right"><button onclick="uploadTemplate()" class="${btn()}">上傳</button></div>`)}
+    ${card(h3('folder', '目前的公版檔案') + templateGroups(true))}</div>`;
+}
+async function uploadTemplate() {
+  const f = $('tp-file').files[0]; const name = $('tp-name').value.trim() || (f && f.name.replace(/\.[^.]+$/, ''));
+  if (!f) return toast('請選擇檔案', true);
+  await run('上傳中…', async () => { await api('uploadTemplate', { record: { name, category: $('tp-cat').value.trim(), description: $('tp-desc').value.trim() }, file: await readFile(f) }); await reload(); }, '已上傳');
+}
+function delTemplate(id, name) { confirmBox('刪除公版檔案', `確定刪除「${esc(name)}」？`, '刪除', () => run('刪除中…', async () => { await api('deleteTemplate', { id }); await reload(); }, '已刪除')); }
+
+/* ===== 檔案讀寫 ===== */
+function readFile(f) {
+  return new Promise((ok, bad) => {
+    if (f.size > 10 * 1024 * 1024) return bad(new Error(`「${f.name}」超過 10MB`));
+    const r = new FileReader(); r.onload = () => ok({ name: f.name, type: f.type, data: String(r.result).split(',')[1] }); r.onerror = () => bad(new Error('讀不到檔案')); r.readAsDataURL(f);
+  });
+}
+async function downloadFile(fileId) {
+  const f = await run('下載中…', () => api('getFile', { fileId }));
+  const bin = atob(f.data), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([arr], { type: f.type })); const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const fileLinks = files => (files || []).map(f => `<button onclick="downloadFile('${esc(f.fileId)}')" class="inline-flex items-center gap-1 text-indigo-600 hover:underline text-sm max-w-full"><i data-lucide="paperclip" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">${esc(f.name)}</span></button>`).join('<br>');
+
+/* ===== 個人文件（勞動合約書、勞保加退保）：管理者上傳，本人只能看 ===== */
+function docList(docs, admin) {
+  const types = [...new Set([...(D.docTypes || []), ...docs.map(d => d.docType)])];
+  return types.map(t => { const list = docs.filter(d => d.docType === t).sort((a, b) => String(b.period || '').localeCompare(String(a.period || '')) || String(b.uploadedAt).localeCompare(String(a.uploadedAt)));
+    if (!list.length && t === '其他') return '';
+    return `<div class="mb-4 last:mb-0"><p class="text-sm font-semibold text-slate-700 mb-2">${esc(t)}</p>${list.length ? `<div class="space-y-2">${list.map(d => `
+      <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+        <div class="w-16 shrink-0 text-center rounded-lg bg-indigo-50 text-indigo-700 py-1.5"><p class="text-[11px] leading-tight">${d.period ? (+d.period.slice(0, 4) - 1911) + ' 年' : ''}</p><p class="font-bold leading-tight">${d.period ? +d.period.slice(5) + ' 月' : '—'}</p></div>
+        <div class="flex-1 min-w-0"><p class="font-medium text-slate-800 truncate">${esc(d.title)}</p><p class="text-xs text-slate-400 truncate">${esc(d.fileName)}・${fmtSize(d.size)}・${esc(String(d.uploadedAt).slice(0, 10))} 上傳${d.note ? '・' + esc(d.note) : ''}</p></div>
+        <button onclick="downloadFile('${esc(d.fileId)}')" class="${btn('ghost')} flex items-center gap-1 shrink-0"><i data-lucide="download" class="w-4 h-4"></i>下載</button>
+        ${admin ? `<button onclick="delDoc('${d.id}','${esc(d.title)}')" class="${btn('danger')} shrink-0">刪除</button>` : ''}
+      </div>`).join('')}</div>` : `<p class="text-sm text-slate-400">${admin ? '還沒上傳' : '承辦人還沒放上來'}</p>`}</div>`; }).join('');
+}
+function pDocs() {
+  return card(h3('file-lock-2', '我的文件') + '<p class="text-sm text-slate-500 -mt-2 mb-4 flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i>由人資承辦人上傳，只有你自己看得到，可以下載留存。</p>' + docList(D.docs || [], false));
+}
+async function uploadDoc(acc) {
+  const f = $('dc-file').files[0]; if (!f) return toast('請選擇檔案', true);
+  await run('上傳中…', async () => { await api('uploadDoc', { account: acc, record: { docType: $('dc-type').value, period: $('dc-period').value, title: $('dc-title').value.trim() }, file: await readFile(f) }); await reload(); }, '已上傳，只有本人看得到');
+}
+function delDoc(id, title) { confirmBox('刪除文件', `確定刪除「${esc(title)}」？`, '刪除', () => run('刪除中…', async () => { await api('deleteDoc', { id }); await reload(); }, '已刪除')); }
+
+/* ===== 個人：繳交檔案 ===== */
+function pSubmit() {
+  const items = activeItems();
+  const mine = D.submissions.slice().sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  return `<div class="space-y-6">
+  ${card(h3('list-checks', '我的繳交狀態') + `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${items.map(i => { const s = statusOf(D.me.user, i, DUE()); return `<div class="p-4 rounded-xl border border-slate-200"><div class="flex items-start justify-between gap-2"><p class="font-semibold">${esc(i.name)}</p>${badge(s)}</div><p class="text-xs text-slate-500 mt-1">${i.frequency === '每月' ? roc(DUE()) + '・每月繳交（每月交上個月的）' : '只要交一次'}</p>${i.description ? `<p class="text-xs text-slate-400 mt-1">${esc(i.description)}</p>` : ''}</div>`; }).join('')}</div>`)}
+  ${card(h3('upload', '上傳檔案') + `<div class="grid sm:grid-cols-2 gap-4">
+    <label class="block"><span class="text-sm text-slate-600">要繳交的項目</span><select id="sb-item" onchange="syncPeriod()" class="${inputCls} mt-1">${items.map(i => `<option value="${i.id}" data-freq="${i.frequency}">${esc(i.name)}（${i.frequency}）</option>`).join('')}</select></label>
+    <label id="sb-period-wrap" class="block"><span class="text-sm text-slate-600">哪一個月的</span><input id="sb-period" type="month" value="${DUE()}" class="${inputCls} mt-1"></label>
+    <label class="block sm:col-span-2"><span class="text-sm text-slate-600">檔案（可以一次選多個，每個 10MB 以內；拍照或掃描的 PDF 都可以）</span><input id="sb-files" type="file" multiple class="${inputCls} mt-1"></label>
+    <label class="block sm:col-span-2"><span class="text-sm text-slate-600">備註（選填）</span><input id="sb-note" class="${inputCls} mt-1"></label></div>
+    <div class="mt-4 text-right"><button onclick="doSubmit()" class="${btn()}">送出</button></div>`)}
+  ${card(h3('history', '我交過的檔案') + (mine.length ? `<div class="divide-y divide-slate-100">${mine.map(s => `<div class="py-3 flex flex-col sm:flex-row sm:items-start gap-2">
+      <div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><b>${esc(s.itemName)}</b>${s.period !== '一次' ? `<span class="text-sm text-slate-500">${roc(s.period)}</span>` : ''}${badge(s.status)}</div>
+      <div class="mt-1">${fileLinks(s.files)}</div>${s.note ? `<p class="text-xs text-slate-500 mt-1">備註：${esc(s.note)}</p>` : ''}${s.status === '退回' && s.reviewNote ? `<p class="text-sm text-rose-600 mt-1">退回原因：${esc(s.reviewNote)}</p>` : ''}
+      <p class="text-xs text-slate-400 mt-1">送出時間 ${esc(s.submittedAt)}</p></div>
+      ${s.status !== '已確認' ? `<button onclick="withdraw('${s.id}')" class="${btn('ghost')} self-start">抽回</button>` : ''}</div>`).join('')}</div>` : '<p class="text-sm text-slate-400">還沒有交過檔案。</p>'))}
+  </div>`;
+}
+function syncPeriod() { const o = $('sb-item').selectedOptions[0]; $('sb-period-wrap').classList.toggle('invisible', !o || o.dataset.freq !== '每月'); }
+async function doSubmit() {
+  const files = [...$('sb-files').files]; if (!files.length) return toast('請選擇要上傳的檔案', true);
+  await run('上傳中…', async () => { const fs = await Promise.all(files.map(readFile)); await api('submitFiles', { itemId: $('sb-item').value, period: $('sb-period').value, note: $('sb-note').value.trim(), files: fs }); await reload(); }, '已送出，承辦人確認後狀態會變成「已確認」');
+}
+function withdraw(id) { confirmBox('抽回檔案', '抽回後檔案會刪掉，需要的話再重新上傳。確定抽回？', '抽回', () => run('處理中…', async () => { await api('withdrawSubmission', { id }); await reload(); }, '已抽回')); }
+
+/* ===== 管理者：總覽 ===== */
+function pOverview() {
+  const people = D.people.filter(p => p.active);
+  const monthly = activeItems().filter(i => i.frequency === '每月' && String(i.remind) === 'true');
+  const missing = people.filter(p => monthly.some(i => ['未繳交', '退回'].includes(statusOf(p.account, i, DUE()))));
+  const waiting = D.submissions.filter(s => s.status === '已繳交').sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const st = D.settings; const nextDay = nextRemindDate();
+  const stat = (label, value, sub, color) => `<div class="p-4 rounded-xl border border-slate-200 bg-white"><p class="text-xs text-slate-500">${label}</p><p class="text-2xl font-bold mt-1 ${color}">${value}</p><p class="text-xs text-slate-400 mt-1">${sub}</p></div>`;
+  return `<div class="space-y-6">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    ${stat('人員（啟用中）', people.length + ' 人', D.people.length - people.length ? `另有 ${D.people.length - people.length} 人停用` : '　', 'text-slate-800')}
+    ${stat(roc(DUE()) + ' 已交齊', (people.length - missing.length) + ' 人', monthly.map(i => i.name).join('、') || '沒有設定每月項目', 'text-emerald-600')}
+    ${stat('還沒交', missing.length + ' 人', '寄信日會自動催繳', missing.length ? 'text-rose-600' : 'text-slate-800')}
+    ${stat('等你確認的檔案', waiting.length + ' 份', '確認或退回', waiting.length ? 'text-amber-600' : 'text-slate-800')}
+  </div>
+  ${card(h3('mail-warning', `${roc(DUE())} 還沒交的人`, `<span class="text-xs ${st.reminderOn ? 'text-emerald-600' : 'text-rose-600'}">${st.reminderOn ? `自動催繳：開啟，下次 ${nextDay}` : '自動催繳：關閉'}</span>`) +
+    (missing.length ? `<div class="flex flex-wrap gap-2">${missing.map(p => `<button onclick="openPerson('${esc(p.account)}')" class="flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-rose-200 bg-rose-50 text-sm text-rose-700 hover:bg-rose-100">${avatar(p, 'w-6 h-6', 'text-[10px]')}${esc(p.name)}${p.email ? '' : '<span class="text-xs text-rose-400">（無 Email）</span>'}</button>`).join('')}</div>` : '<p class="text-sm text-emerald-600">大家都交了 🎉</p>'))}
+  ${card(h3('inbox', '等你確認的檔案') + (waiting.length ? subRows(waiting.slice(0, 15), true) : '<p class="text-sm text-slate-400">沒有。</p>'))}
+  ${card(h3('megaphone', '近期公告', `<button onclick="go('announce')" class="text-sm text-indigo-600 hover:underline">管理公告 →</button>`) + announceList(D.announcements.slice(0, 3)))}
+  </div>`;
+}
+function nextRemindDate() {
+  const days = D.settings.remindDays || []; const t = new Date();
+  for (let k = 0; k < 62; k++) { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + k); if (k === 0 && t.getHours() >= 9) continue; const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); if (days.some(x => x === d.getDate() || (x > last && d.getDate() === last))) return `${d.getMonth() + 1}/${d.getDate()} 早上 9 點`; }
+  return '—';
+}
+function subRows(list, showName) {
+  return `<div class="divide-y divide-slate-100">${list.map(s => { const p = D.people.find(x => x.account === String(s.account)); return `<div class="py-3 flex flex-col sm:flex-row sm:items-start gap-3">
+    ${showName ? `<button onclick="openPerson('${esc(s.account)}')" class="flex items-center gap-2 sm:w-32 shrink-0 text-left">${avatar(p || { name: s.name }, 'w-8 h-8', 'text-xs')}<span class="font-medium text-sm hover:underline">${esc(s.name)}</span></button>` : ''}
+    <div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm">${esc(s.itemName)}</b>${s.period !== '一次' ? `<span class="text-sm text-slate-500">${roc(s.period)}</span>` : ''}${badge(s.status)}<span class="text-xs text-slate-400">${esc(s.submittedAt)}</span></div>
+    <div class="mt-1">${fileLinks(s.files)}</div>${s.note ? `<p class="text-xs text-slate-500 mt-1">備註：${esc(s.note)}</p>` : ''}${s.reviewNote ? `<p class="text-xs ${s.status === '退回' ? 'text-rose-600' : 'text-slate-500'} mt-1">${s.status === '退回' ? '退回原因' : '說明'}：${esc(s.reviewNote)}</p>` : ''}</div>
+    <div class="flex gap-1.5 shrink-0">${s.status !== '已確認' ? `<button onclick="review('${s.id}','已確認')" class="${btn('ok')}">確認</button>` : `<button onclick="review('${s.id}','已繳交')" class="${btn('ghost')}">取消確認</button>`}${s.status !== '退回' ? `<button onclick="review('${s.id}','退回')" class="${btn('danger')}">退回</button>` : ''}</div></div>`; }).join('')}</div>`;
+}
+function review(id, status) {
+  if (status === '退回') return confirmBox('退回檔案', '對方會在「繳交檔案」看到退回原因，月底催繳也會把他算成還沒交。', '退回', note => run('處理中…', async () => { await api('reviewSubmission', { id, status, note }); await reload(); }, '已退回'), '退回原因（必填），例如：缺主管簽名');
+  run('處理中…', async () => { await api('reviewSubmission', { id, status }); await reload(); }, status === '已確認' ? '已確認' : '已改回待確認');
+}
+
+/* ===== 管理者：單一人員 ===== */
+let showId = false;
+function pPerson() {
+  const p = D.people.find(x => x.account === personTab); if (!p) return '<p>找不到這個人。</p>';
+  const subs = D.submissions.filter(s => String(s.account) === p.account).sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  const months = []; for (let k = 5; k >= 0; k--) months.push(shiftPeriod(D.currentPeriod, -k));
+  const created = String(p.createdAt || '').slice(0, 7);
+  const row = (label, val) => `<div class="flex gap-3 py-2"><dt class="w-24 shrink-0 text-slate-500">${label}</dt><dd class="flex-1 min-w-0 break-words text-slate-800">${val || '<span class="text-slate-300">未填</span>'}</dd></div>`;
+  return `<div class="space-y-6">
+  ${card(`<div class="flex flex-col sm:flex-row sm:items-center gap-4">${avatar(p, 'w-20 h-20', 'text-xl')}
+    <div class="flex-1"><div class="flex items-center gap-2 flex-wrap"><h2 class="text-2xl font-bold">${esc(p.name)}</h2>${p.active ? '' : badge('停用')}<span class="text-sm text-slate-500">${esc(p.staffType || '')}</span></div>
+    <p class="text-sm text-slate-500 mt-1">帳號 ${esc(p.account)}・${p.mustChangePassword ? `還沒改過密碼（第一次登入密碼：<b>${esc(p.account + p.pin)}</b>）` : '已自訂密碼'}</p></div>
+    <div class="flex flex-wrap gap-2"><button onclick="editPerson('${esc(p.account)}')" class="${btn('ghost')}">編輯資料</button><button onclick="resetPw('${esc(p.account)}')" class="${btn('ghost')}">重設密碼</button><button onclick="toggleActive('${esc(p.account)}',${!p.active})" class="${btn(p.active ? 'danger' : 'ok')}">${p.active ? '停用' : '重新啟用'}</button></div></div>`)}
+  <div class="grid lg:grid-cols-[1fr_1.4fr] gap-6 items-start">
+  ${card(h3('id-card', '基本資料') + `<dl class="text-sm divide-y divide-slate-100">
+    ${row('班級', esc(p.className))}${row('學號', esc(p.studentNo))}${row('電話', esc(p.phone))}${row('出生年月日', p.birthday ? rocDate(p.birthday) + `（民國）` : '')}
+    ${row('身分證字號', p.idNo ? `${esc(showId ? p.idNo : maskId(p.idNo))} <button onclick="showId=!showId;render()" class="ml-1 text-xs text-indigo-600 hover:underline">${showId ? '隱藏' : '顯示'}</button>` : '')}
+    ${row('戶籍地址', esc(p.address))}${row('Email', esc(p.email))}${p.note ? row('備註', esc(p.note)) : ''}</dl>
+    <p class="flex items-center gap-2 font-bold text-slate-800 mt-5 mb-1"><i data-lucide="landmark" class="w-5 h-5 text-indigo-500"></i>匯款帳戶</p>
+    <dl class="text-sm divide-y divide-slate-100">${row('銀行', esc([p.bankName, p.bankBranch].filter(Boolean).join(' ')))}${row('帳號', esc(p.bankAccount))}${row('戶名', esc(p.accountHolder))}${row('存摺封面', p.passbook ? fileLinks([p.passbook]) : '')}</dl>`)}
+  ${card(h3('calendar-check', '繳交情況') + activeItems().map(i => i.frequency === '每月'
+      ? `<div class="mb-4"><p class="text-sm font-semibold mb-2">${esc(i.name)}<span class="text-xs font-normal text-slate-400">（每月）</span></p><div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${months.map(m => { const before = created && m < created; const s = before ? '—' : statusOf(p.account, i, m); const c = { '已確認': 'bg-emerald-50 border-emerald-200 text-emerald-700', '已繳交': 'bg-sky-50 border-sky-200 text-sky-700', '退回': 'bg-rose-50 border-rose-200 text-rose-700', '未繳交': m === D.currentPeriod ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-rose-50 border-rose-200 text-rose-700', '—': 'bg-slate-50 border-slate-200 text-slate-300' }[s]; return `<div class="rounded-lg border ${c} px-2 py-2 text-center"><p class="text-xs opacity-70">${rocShort(m)}</p><p class="text-xs font-bold mt-0.5">${s}</p></div>`; }).join('')}</div></div>`
+      : `<div class="flex items-center justify-between py-2 border-t border-slate-100"><p class="text-sm font-semibold">${esc(i.name)}<span class="text-xs font-normal text-slate-400">（一次）</span></p>${badge(statusOf(p.account, i))}</div>`).join(''))}
+  </div>
+  ${card(h3('file-lock-2', '個人文件（勞動合約書、勞保加退保）') + `<p class="text-sm text-slate-500 -mt-2 mb-4">只有你能上傳，${esc(p.name)} 登入後在「我的文件」只能看、不能改。</p>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-[9rem_10rem_1fr_1.3fr_auto] gap-3 items-end mb-5 p-4 rounded-xl bg-slate-50">
+      <label class="block"><span class="text-sm text-slate-600">類別</span><select id="dc-type" class="${inputCls} mt-1">${(D.docTypes || []).map(t => `<option>${t}</option>`).join('')}</select></label>
+      <label class="block"><span class="text-sm text-slate-600">年-月</span><input id="dc-period" type="month" value="${D.currentPeriod}" class="${inputCls} mt-1"></label>
+      <label class="block"><span class="text-sm text-slate-600">名稱（選填）</span><input id="dc-title" placeholder="例如：115 學年度勞動契約" class="${inputCls} mt-1"></label>
+      <label class="block"><span class="text-sm text-slate-600">檔案</span><input id="dc-file" type="file" class="${inputCls} mt-1"></label>
+      <button onclick="uploadDoc('${esc(p.account)}')" class="${btn()}">上傳</button></div>
+    ${docList((D.docs || []).filter(d => String(d.account) === p.account), true)}`)}
+  ${card(h3('files', `交過的檔案（${subs.length}）`) + (subs.length ? subRows(subs, false) : '<p class="text-sm text-slate-400">還沒有交過檔案。</p>'))}
+  </div>`;
+}
+function editPerson(acc) {
+  const p = D.people.find(x => x.account === acc); photoDraft = null; passbookDraft = null;
+  openModal(`編輯 ${p.name} 的資料`, profileForm(p, 'ep') + `<div class="grid sm:grid-cols-2 gap-4 mt-4"><label class="block"><span class="text-sm text-slate-600">人員類別</span><select id="ep-staffType" class="${inputCls} mt-1">${D.staffTypes.map(t => `<option ${t === p.staffType ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label class="block"><span class="text-sm text-slate-600">備註（只有你看得到）</span><input id="ep-note" value="${esc(p.note || '')}" class="${inputCls} mt-1"></label></div>`,
+    [{ label: '取消', onClick: closeModal }, { label: '儲存', cls: 'primary', onClick: async () => {
+      const r = readProfileForm('ep'); r.staffType = $('ep-staffType').value; r.note = $('ep-note').value.trim();
+      try { await run('儲存中…', async () => { await api('updatePerson', { account: acc, record: r }); await reload(); }, '已儲存'); closeModal(); } catch (e) { modalError(e.message); }
+    } }]);
+  document.querySelector('#modal > div').classList.replace('max-w-lg', 'max-w-3xl');
+  const restore = () => document.querySelector('#modal > div').classList.replace('max-w-3xl', 'max-w-lg');
+  const _c = closeModal; closeModal = () => { restore(); closeModal = _c; _c(); };
+}
+function resetPw(acc) { const p = D.people.find(x => x.account === acc); confirmBox('重設密碼', `重設後 ${esc(p.name)} 要用「帳號＋新的 2 碼」登入，登入後會被要求改新密碼。`, '重設', () => run('處理中…', async () => { const r = await api('resetPassword', { account: acc }); await reload(); openModal('已重設', `<p>請告訴 ${esc(p.name)}：第一次登入密碼是 <b class="text-lg">${esc(acc + r.pin)}</b></p>`, [{ label: '知道了', cls: 'primary', onClick: closeModal }]); })); }
+function toggleActive(acc, on) { run('處理中…', async () => { await api('updatePerson', { account: acc, record: { active: on } }); await reload(); }, on ? '已重新啟用' : '已停用，這個人不能再登入，也不會收到催繳信'); }
+
+/* ===== 管理者：人員帳號 ===== */
+function pPeople() {
+  return `<div class="space-y-6">${card(h3('user-plus', '新增人員') + `<div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <label class="block"><span class="text-sm text-slate-600">帳號（學號）</span><input id="np-account" class="${inputCls} mt-1"></label>
+    <label class="block"><span class="text-sm text-slate-600">姓名</span><input id="np-name" class="${inputCls} mt-1"></label>
+    <label class="block lg:col-span-2"><span class="text-sm text-slate-600">Email（寄催繳信用）</span><input id="np-email" type="email" class="${inputCls} mt-1"></label>
+    <label class="block"><span class="text-sm text-slate-600">類別</span><select id="np-type" class="${inputCls} mt-1">${D.staffTypes.map(t => `<option>${t}</option>`).join('')}</select></label></div>
+    <div class="mt-4 flex flex-wrap items-center justify-between gap-3"><p class="text-xs text-slate-500">新增後系統會給一組 2 碼數字，第一次登入密碼＝帳號＋2 碼；其他基本資料由本人登入後自己填。</p><button onclick="addPerson()" class="${btn()}">新增</button></div>`)}
+    ${card(h3('users', `全部人員（${D.people.length}）`) + (D.people.length ? `<div class="divide-y divide-slate-100">${D.people.map(p => `<div class="py-3 flex items-center gap-3">
+      ${avatar(p, 'w-10 h-10')}<div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><button onclick="openPerson('${esc(p.account)}')" class="font-semibold hover:underline">${esc(p.name)}</button><span class="text-xs text-slate-500">${esc(p.account)}・${esc(p.staffType || '')}</span>${p.active ? '' : badge('停用')}</div>
+      <p class="text-xs text-slate-400 truncate">${p.email ? esc(p.email) : '<span class="text-amber-600">沒有 Email，收不到催繳信</span>'}・${p.mustChangePassword ? `第一次登入密碼 ${esc(p.account + p.pin)}` : '已自訂密碼'}</p></div>
+      <button onclick="delPerson('${esc(p.account)}')" class="${btn('danger')} shrink-0">刪除</button></div>`).join('')}</div>` : '<p class="text-sm text-slate-400">還沒有人員。</p>'))}</div>`;
+}
+async function addPerson() {
+  const r = { account: $('np-account').value.trim(), name: $('np-name').value.trim(), email: $('np-email').value.trim(), staffType: $('np-type').value };
+  await run('新增中…', async () => { const p = await api('addPerson', { record: r }); await reload(); openModal('已新增', `<p>請告訴 ${esc(p.name)}：</p><p class="mt-2">網站帳號：<b>${esc(p.account)}</b></p><p>第一次登入密碼：<b class="text-lg">${esc(p.account + p.pin)}</b></p><p class="mt-2 text-slate-500">登入後系統會要他換成自己的密碼。</p>`, [{ label: '知道了', cls: 'primary', onClick: closeModal }]); });
+}
+function delPerson(acc) { const p = D.people.find(x => x.account === acc); confirmBox('刪除人員', `確定刪除 ${esc(p.name)}（${esc(acc)}）？他的基本資料會刪掉，交過的檔案紀錄保留。只是離職的話，建議用「停用」就好。`, '刪除', () => run('刪除中…', async () => { await api('deletePerson', { account: acc }); if (personTab === acc) tab = 'people'; await reload(); }, '已刪除')); }
+
+/* ===== 管理者：公告欄 ===== */
+let editingAnn = null;
+function pAnnounce() {
+  const a = editingAnn || {};
+  return `<div class="space-y-6">${card(h3(a.id ? 'pencil' : 'plus', a.id ? '修改公告' : '新增公告') + `<div class="grid sm:grid-cols-[1fr_12rem] gap-4">
+    <label class="block"><span class="text-sm text-slate-600">標題</span><input id="an-title" value="${esc(a.title || '')}" class="${inputCls} mt-1"></label>
+    <label class="block"><span class="text-sm text-slate-600">日期</span><input id="an-date" type="date" value="${esc(a.date || new Date().toLocaleDateString('sv'))}" class="${inputCls} mt-1"></label>
+    <label class="block sm:col-span-2"><span class="text-sm text-slate-600">內容（一行一段；「- 」開頭會變成條列）</span><textarea id="an-content" rows="4" class="${inputCls} mt-1">${esc(a.content || '')}</textarea></label></div>
+    <div class="mt-4 flex items-center justify-between gap-3"><label class="flex items-center gap-2 text-sm"><input id="an-pin" type="checkbox" ${String(a.pinned) === 'true' ? 'checked' : ''} class="w-4 h-4">置頂</label>
+    <div class="flex gap-2">${a.id ? `<button onclick="editingAnn=null;render()" class="${btn('ghost')}">取消修改</button>` : ''}<button onclick="saveAnn()" class="${btn()}">${a.id ? '儲存修改' : '發布'}</button></div></div>`)}
+    ${card(h3('megaphone', '目前的公告') + (D.announcements.length ? `<div class="divide-y divide-slate-100">${D.announcements.map(x => `<div class="py-3 flex gap-3"><div class="flex-1 min-w-0">${announceList([x])}</div><div class="flex flex-col gap-1.5 shrink-0"><button onclick="editingAnn=D.announcements.find(a=>a.id==='${x.id}');render();scrollTo(0,0)" class="${btn('ghost')}">修改</button><button onclick="delAnn('${x.id}')" class="${btn('danger')}">刪除</button></div></div>`).join('')}</div>` : '<p class="text-sm text-slate-400">沒有公告。</p>'))}</div>`;
+}
+async function saveAnn() { const r = { id: editingAnn && editingAnn.id, title: $('an-title').value.trim(), date: $('an-date').value, content: $('an-content').value, pinned: $('an-pin').checked }; await run('儲存中…', async () => { await api('saveAnnouncement', { record: r }); editingAnn = null; await reload(); }, '公告已更新，大家登入就會看到'); }
+function delAnn(id) { confirmBox('刪除公告', '確定刪除這則公告？', '刪除', () => run('刪除中…', async () => { await api('deleteAnnouncement', { id }); await reload(); }, '已刪除')); }
+
+/* ===== 管理者：人資注意事項 ===== */
+let hbDraft = null;
+function pHandbookEdit() {
+  if (!hbDraft) hbDraft = D.handbook.map(s => ({ id: s.id, title: s.title, content: s.content }));
+  return `<div class="space-y-4"><div class="p-4 rounded-xl bg-indigo-50 text-sm text-indigo-900">這裡的內容會顯示在每個人的首頁。寫法：一行一段；「- 」開頭是條列；「左邊｜右邊」（全形直線）會排成兩欄；**字** 會變粗體；網址會自動變成連結。改完記得按最下面的「儲存」。</div>
+  ${hbDraft.map((s, i) => card(`<div class="flex items-center gap-2 mb-3"><input value="${esc(s.title)}" oninput="hbDraft[${i}].title=this.value" placeholder="段落標題" class="${inputCls} font-semibold">
+    <button title="往上" onclick="moveHb(${i},-1)" class="${btn('ghost')}"><i data-lucide="arrow-up" class="w-4 h-4"></i></button><button title="往下" onclick="moveHb(${i},1)" class="${btn('ghost')}"><i data-lucide="arrow-down" class="w-4 h-4"></i></button><button title="刪除" onclick="hbDraft.splice(${i},1);render()" class="${btn('danger')}"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>
+    <textarea rows="${Math.min(14, Math.max(4, s.content.split('\n').length + 1))}" oninput="hbDraft[${i}].content=this.value" class="${inputCls} font-mono text-xs leading-relaxed">${esc(s.content)}</textarea>
+    <details class="mt-2"><summary class="text-xs text-indigo-600">預覽</summary><div class="mt-2 p-3 rounded-lg bg-slate-50" >${rich(s.content)}</div></details>`)).join('')}
+  <div class="flex justify-between gap-2"><button onclick="hbDraft.push({title:'',content:''});render()" class="${btn('ghost')}">＋ 新增段落</button><div class="flex gap-2"><button onclick="hbDraft=null;render()" class="${btn('ghost')}">放棄修改</button><button onclick="saveHb()" class="${btn()}">儲存</button></div></div></div>`;
+}
+function moveHb(i, d) { const j = i + d; if (j < 0 || j >= hbDraft.length) return; [hbDraft[i], hbDraft[j]] = [hbDraft[j], hbDraft[i]]; render(); }
+async function saveHb() { await run('儲存中…', async () => { D.handbook = await api('saveHandbook', { sections: hbDraft }); hbDraft = null; render(); }, '人資注意事項已更新'); }
+
+/* ===== 管理者：繳交項目與催繳 ===== */
+function pItems() {
+  const st = D.settings;
+  return `<div class="space-y-6">
+  ${card(h3('mail-warning', '月底自動催繳', `<button onclick="setReminder(${!st.reminderOn})" class="${btn(st.reminderOn ? 'ok' : 'danger')}">${st.reminderOn ? '● 已開啟（按一下關閉）' : '○ 已關閉（按一下開啟）'}</button>`) + `
+    <p class="text-sm text-slate-600">每月這幾天早上 9 點，系統會寄信給「上個月的還沒交」有勾「催繳」的每月項目的人（已繳交、已確認都算交了，被退回算沒交）。</p>
+    <div class="mt-3 flex flex-wrap items-end gap-3"><label class="block"><span class="text-sm text-slate-600">每月寄信日（逗號分開）</span><input id="rm-days" value="${esc((st.remindDays || []).join(','))}" class="${inputCls} mt-1 w-48"></label><button onclick="saveDays()" class="${btn('ghost')}">儲存寄信日</button>
+    <span class="text-xs text-slate-400">下次：${nextRemindDate()}${st.mailQuota !== null && st.mailQuota !== undefined ? `・今天還能寄 ${st.mailQuota} 封` : ''}</span></div>
+    <div class="mt-4 flex flex-wrap gap-2"><button onclick="previewRemind()" class="${btn('ghost')}">看看現在誰會收到</button><button onclick="sendNow()" class="${btn()}">現在就寄一次</button></div>`)}
+  ${card(h3('list-checks', '要繳交的項目', `<button onclick="editItem()" class="${btn()}">＋ 新增項目</button>`) + `<div class="divide-y divide-slate-100">${D.items.map(i => `<div class="py-3 flex items-start gap-3"><div class="flex-1 min-w-0"><div class="flex items-center gap-2 flex-wrap"><b>${esc(i.name)}</b><span class="text-xs px-2 py-0.5 rounded-full bg-slate-100">${esc(i.frequency)}</span>${String(i.remind) === 'true' && i.frequency === '每月' ? '<span class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">月底催繳</span>' : ''}${String(i.active) === 'true' ? '' : badge('停用')}</div>${i.description ? `<p class="text-xs text-slate-500 mt-1">${esc(i.description)}</p>` : ''}</div><button onclick="editItem('${i.id}')" class="${btn('ghost')}">修改</button><button onclick="delItem('${i.id}','${esc(i.name)}')" class="${btn('danger')}">刪除</button></div>`).join('')}</div>`)}
+  ${card(h3('mail', '催繳寄信紀錄') + (D.mailLog.length ? `<div class="divide-y divide-slate-100 text-sm">${D.mailLog.slice(0, 60).map(m => `<div class="py-2 flex flex-wrap gap-x-3"><span class="text-slate-400 w-36">${esc(m.time)}</span><b>${esc(m.name)}</b><span class="text-slate-500">${esc(m.itemName)} ${roc(m.period)}</span><span class="${String(m.result).startsWith('已寄出') ? 'text-emerald-600' : 'text-rose-600'}">${esc(m.result)}</span></div>`).join('')}</div>` : '<p class="text-sm text-slate-400">還沒有寄過。</p>'))}
+  </div>`;
+}
+function setReminder(on) { run('處理中…', async () => { await api('setReminder', { enabled: on }); await reload(); }, on ? '已開啟自動催繳' : '已關閉自動催繳'); }
+function saveDays() { run('儲存中…', async () => { await api('setRemindDays', { days: $('rm-days').value }); await reload(); }, '寄信日已儲存'); }
+async function previewRemind() { const r = await run('查詢中…', () => api('previewReminders')); openModal('現在寄的話會收到的人', r.list.length ? `<ul class="space-y-1">${r.list.map(m => `<li>${esc(m.name)}・${esc(m.itemName)} ${roc(m.period)} ${m.email ? `<span class="text-slate-400">${esc(m.email)}</span>` : '<span class="text-rose-600">沒有 Email，寄不到</span>'}</li>`).join('')}</ul>` : '<p>大家都交了，不會寄任何信。</p>', [{ label: '關閉', onClick: closeModal }]); }
+function sendNow() { confirmBox('現在就寄催繳信', '會馬上寄信給上個月日誌還沒交的人。確定寄出？', '寄出', () => run('寄信中…', async () => { const r = await api('sendRemindersNow'); await reload(); toast(`寄出 ${r.sent} 封${r.skipped ? `，${r.skipped} 位沒寄（沒有 Email）` : ''}`); })); }
+function editItem(id) {
+  const i = D.items.find(x => x.id === id) || { frequency: '每月', remind: 'true', active: 'true' };
+  openModal(id ? '修改繳交項目' : '新增繳交項目', `<div class="space-y-3">
+    <label class="block"><span class="text-slate-600">項目名稱</span><input id="it-name" value="${esc(i.name || '')}" class="${inputCls} mt-1"></label>
+    <label class="block"><span class="text-slate-600">頻率</span><select id="it-freq" class="${inputCls} mt-1">${D.frequencies.map(f => `<option ${f === i.frequency ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+    <label class="block"><span class="text-slate-600">說明（大家會看到）</span><input id="it-desc" value="${esc(i.description || '')}" class="${inputCls} mt-1"></label>
+    <label class="flex items-center gap-2"><input id="it-remind" type="checkbox" ${String(i.remind) === 'true' ? 'checked' : ''} class="w-4 h-4">月底沒交要寄信催繳（只對「每月」項目有效）</label>
+    <label class="flex items-center gap-2"><input id="it-active" type="checkbox" ${String(i.active) === 'true' ? 'checked' : ''} class="w-4 h-4">啟用</label></div>`,
+    [{ label: '取消', onClick: closeModal }, { label: '儲存', cls: 'primary', onClick: async () => { try { await run('儲存中…', async () => { await api('saveItem', { record: { id, name: $('it-name').value.trim(), frequency: $('it-freq').value, description: $('it-desc').value.trim(), remind: $('it-remind').checked, active: $('it-active').checked } }); await reload(); }, '已儲存'); closeModal(); } catch (e) { modalError(e.message); } } }]);
+}
+function delItem(id, name) { confirmBox('刪除繳交項目', `確定刪除「${esc(name)}」？已經交的檔案紀錄會保留。不想用了也可以改成「停用」。`, '刪除', () => run('刪除中…', async () => { await api('deleteItem', { id }); await reload(); }, '已刪除')); }
+
+/* ===== 管理者：操作紀錄 ===== */
+function pLog() { return card(D.log.length ? `<div class="divide-y divide-slate-100 text-sm">${D.log.map(l => `<div class="py-2 flex flex-wrap gap-x-3"><span class="text-slate-400 w-36 shrink-0">${esc(l.time)}</span><b class="w-20 shrink-0">${esc(l.user)}</b><span class="flex-1 min-w-0 text-slate-600">${esc(l.summary)}</span></div>`).join('')}</div>` : '<p class="text-sm text-slate-400">沒有紀錄。</p>'); }
+
+/* ---------- 啟動 ---------- */
+window.addEventListener('resize', () => { if (window.innerWidth >= 1024) { $('sidebar').classList.remove('hidden'); $('sidebar').classList.add('flex'); $('sidebar-backdrop').classList.add('hidden'); } });
+(async () => {
+  icons();
+  if (loginUser) $('login-user').value = loginUser;
+  if (loginUser && password) { $('login-overlay').classList.add('hidden'); try { await reload(); } catch (e) { showLogin(e.message); } }
+  else showLogin();
+})();
+</script>
+</body>
+</html>
